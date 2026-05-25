@@ -1,0 +1,2057 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>BLOCK DASH VR</title>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Share+Tech+Mono&family=Rajdhani:wght@700&display=swap');
+*{margin:0;padding:0;box-sizing:border-box}
+body{background:#000;overflow:hidden;font-family:'Share Tech Mono',monospace}
+canvas{display:block}
+#ui{position:fixed;top:0;left:0;width:100%;height:100%;pointer-events:none;z-index:10}
+
+#timer-display{
+  position:absolute;top:10px;left:10px;
+  background:rgba(0,6,20,0.55);
+  backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);
+  border:1px solid rgba(0,200,255,0.25);
+  border-radius:6px;padding:4px 12px 6px;
+}
+#timer-label{
+  display:block;font-size:7px;letter-spacing:5px;
+  color:rgba(0,180,255,0.45);margin-bottom:2px;
+  font-family:'Rajdhani',sans-serif;font-weight:700;text-transform:uppercase;
+}
+#timer-val{
+  font-size:26px;color:#eef8ff;letter-spacing:1px;
+  text-shadow:0 0 10px rgba(0,200,255,0.5);
+}
+
+#dash-ui{
+  position:absolute;top:10px;right:10px;
+  background:rgba(8,0,18,0.55);
+  backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);
+  border:1px solid rgba(140,0,255,0.22);
+  border-radius:6px;padding:5px 10px 7px;
+}
+#dash-label{
+  display:block;font-size:7px;letter-spacing:4px;
+  color:rgba(160,0,255,0.5);margin-bottom:4px;
+  font-family:'Rajdhani',sans-serif;font-weight:700;text-align:center;text-transform:uppercase;
+}
+#dash-bar-bg{
+  width:72px;height:2px;
+  background:rgba(255,255,255,0.07);border-radius:2px;overflow:hidden;
+}
+#dash-bar{
+  height:100%;width:100%;border-radius:2px;
+  background:linear-gradient(90deg,#5500dd,#bb44ff);
+  transition:width 0.07s linear;
+}
+
+#hint-ui{
+  position:absolute;bottom:12px;left:50%;transform:translateX(-50%);
+  background:rgba(0,0,12,0.4);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);
+  border:1px solid rgba(60,60,140,0.18);
+  border-radius:6px;padding:3px 12px;
+  color:rgba(100,110,180,0.5);font-size:8px;letter-spacing:2px;
+  white-space:nowrap;font-family:'Rajdhani',sans-serif;font-weight:700;
+}
+
+#start-screen{
+  position:fixed;top:0;left:0;width:100%;height:100%;
+  background:radial-gradient(ellipse at 50% 35%,#080025 0%,#000008 100%);
+  display:flex;flex-direction:column;align-items:center;justify-content:center;
+  z-index:100;color:#fff;
+}
+#start-screen h1{
+  font-size:clamp(48px,12vw,96px);font-weight:700;letter-spacing:10px;
+  font-family:'Rajdhani',sans-serif;
+  background:linear-gradient(135deg,#00ffcc 0%,#0088ff 50%,#cc00ff 100%);
+  -webkit-background-clip:text;-webkit-text-fill-color:transparent;
+  filter:drop-shadow(0 0 28px rgba(0,160,255,0.4));margin-bottom:4px;
+}
+#start-logo-sub{
+  font-size:9px;color:rgba(0,180,255,0.45);letter-spacing:8px;
+  margin-bottom:26px;font-family:'Rajdhani',sans-serif;font-weight:700;
+}
+#start-screen p{
+  color:rgba(130,140,200,0.7);font-size:11px;letter-spacing:1px;margin-bottom:28px;
+  text-align:center;line-height:2.4;padding:0 24px;
+  font-family:'Rajdhani',sans-serif;font-weight:700;
+}
+.btn{
+  pointer-events:all;padding:11px 36px;font-size:12px;font-weight:700;
+  letter-spacing:4px;font-family:'Rajdhani',sans-serif;cursor:pointer;
+  text-transform:uppercase;border:none;border-radius:4px;margin:5px;
+  transition:all 0.1s;display:block;
+}
+.btn-play{
+  background:linear-gradient(135deg,#00ccbb,#0066ee);color:#000;
+  box-shadow:0 2px 0 #003355,0 4px 16px rgba(0,150,255,0.3);
+}
+.btn-play:hover,.btn-play:active{transform:translateY(2px);box-shadow:0 0 0 #003355}
+.btn-desktop{
+  background:linear-gradient(135deg,#aa00ee,#6600bb);color:#fff;
+  box-shadow:0 2px 0 #330055,0 4px 16px rgba(140,0,255,0.3);
+}
+.btn-desktop:hover,.btn-desktop:active{transform:translateY(2px);box-shadow:0 0 0 #330055}
+
+#dead-screen{
+  position:fixed;top:0;left:0;width:100%;height:100%;
+  background:rgba(0,0,0,0.8);display:none;flex-direction:column;
+  align-items:center;justify-content:center;z-index:100;
+  backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);
+}
+#dead-screen h2{
+  font-size:clamp(40px,10vw,70px);font-weight:700;letter-spacing:6px;
+  font-family:'Rajdhani',sans-serif;
+  background:linear-gradient(135deg,#ff2222,#ff0066);
+  -webkit-background-clip:text;-webkit-text-fill-color:transparent;
+  filter:drop-shadow(0 0 20px rgba(255,0,60,0.45));margin-bottom:8px;
+}
+#dead-time{font-size:16px;color:#00ffcc;letter-spacing:5px;margin-bottom:28px}
+#overlay{position:fixed;top:0;left:0;width:100%;height:100%;pointer-events:none;z-index:5;opacity:0;transition:opacity 0.2s}
+
+#finish-banner{
+  position:absolute;top:0;left:0;right:0;height:2px;
+  background:linear-gradient(90deg,#00ffcc,#0088ff,#cc00ff,#0088ff,#00ffcc);
+  background-size:200% 100%;animation:bs 3s linear infinite;
+}
+@keyframes bs{0%{background-position:0%}100%{background-position:200%}}
+
+/* ── МОБИЛЬНЫЕ КОНТРОЛЫ ── */
+#mobile-controls{
+  display:none;
+  position:fixed;bottom:0;left:0;width:100%;height:100%;
+  pointer-events:none;z-index:20;
+}
+#joystick-zone{
+  position:absolute;bottom:24px;left:24px;
+  width:130px;height:130px;
+  pointer-events:all;
+}
+#joystick-base{
+  position:absolute;inset:0;border-radius:50%;
+  background:rgba(0,200,255,0.08);
+  border:2px solid rgba(0,200,255,0.25);
+}
+#joystick-knob{
+  position:absolute;width:52px;height:52px;
+  top:50%;left:50%;transform:translate(-50%,-50%);
+  border-radius:50%;
+  background:radial-gradient(circle,rgba(0,220,255,0.55),rgba(0,100,200,0.3));
+  border:2px solid rgba(0,200,255,0.5);
+  box-shadow:0 0 12px rgba(0,200,255,0.3);
+}
+#look-zone{
+  position:absolute;bottom:0;right:0;
+  width:calc(100% - 178px);height:100%;
+  pointer-events:all;
+}
+#btn-jump{
+  position:absolute;bottom:80px;right:24px;
+  width:72px;height:72px;border-radius:50%;
+  background:radial-gradient(circle,rgba(0,255,180,0.4),rgba(0,120,80,0.2));
+  border:2px solid rgba(0,255,160,0.5);
+  color:#00ffcc;font-size:11px;font-weight:700;
+  font-family:'Rajdhani',sans-serif;letter-spacing:1px;
+  display:flex;align-items:center;justify-content:center;
+  pointer-events:all;
+  box-shadow:0 0 14px rgba(0,255,160,0.25);
+  user-select:none;-webkit-user-select:none;
+}
+#btn-dash{
+  position:absolute;bottom:24px;right:24px;
+  width:72px;height:72px;border-radius:50%;
+  background:radial-gradient(circle,rgba(180,0,255,0.4),rgba(80,0,140,0.2));
+  border:2px solid rgba(160,0,255,0.5);
+  color:#cc88ff;font-size:11px;font-weight:700;
+  font-family:'Rajdhani',sans-serif;letter-spacing:1px;
+  display:flex;align-items:center;justify-content:center;
+  pointer-events:all;
+  box-shadow:0 0 14px rgba(140,0,255,0.25);
+  user-select:none;-webkit-user-select:none;
+}
+.btn-mobile{
+  background:linear-gradient(135deg,#ff6600,#cc3300);color:#fff;
+  box-shadow:0 2px 0 #551100,0 4px 16px rgba(255,80,0,0.3);
+}
+.btn-mobile:hover,.btn-mobile:active{transform:translateY(2px);box-shadow:0 0 0 #551100}
+#btn-jump:active,#btn-dash:active{
+  filter:brightness(1.4);transform:scale(0.94);
+}
+</style>
+</head>
+<body>
+<div id="mobile-controls">
+  <div id="joystick-zone">
+    <div id="joystick-base"></div>
+    <div id="joystick-knob"></div>
+  </div>
+  <div id="look-zone"></div>
+  <div id="btn-jump">ПРЫЖОК</div>
+  <div id="btn-dash">ДЭШ</div>
+</div>
+<div id="overlay"></div>
+<div id="ui">
+  <div id="finish-banner"></div>
+  <div id="timer-display"><span id="timer-label">ВРЕМЯ</span><span id="timer-val">0.0s</span></div>
+  <div id="dash-ui"><span id="dash-label">DASH · E</span><div id="dash-bar-bg"><div id="dash-bar"></div></div></div>
+  <div id="hint-ui">WASD — движение &nbsp;·&nbsp; SPACE — прыжок &nbsp;·&nbsp; E — дэш (ломает блоки) &nbsp;·&nbsp; ЛКМ — мышь</div>
+</div>
+<div id="start-screen">
+  <h1>BLOCK DASH</h1>
+  <div id="start-logo-sub">ВЫЖИВИ КАК МОЖНО ДОЛЬШЕ</div>
+  <p>
+    Блоки летят ПОПЕРЁК арены волнами — уворачивайся!<br>
+    🟡 Низкие блоки (жёлтые) — запрыгни на них!<br>
+    🔴 Высокие блоки — обходи стороной<br>
+    💜 Пурпурные блоки — разбей дэшем E!<br>
+    ⚡ ЛАЗЕРЫ по бокам — мгновенная смерть<br><br>
+    E — Дэш / Ломать &nbsp;|&nbsp; SPACE — прыжок &nbsp;|&nbsp; WASD — движение
+  </p>
+  <button class="btn btn-play" onclick="startVR()">▶ ИГРАТЬ В VR</button>
+  <button class="btn btn-desktop" onclick="startDesktop()">🖥 БЕЗ VR</button>
+  <button class="btn btn-mobile" onclick="startMobile()" id="btn-mobile-start">📱 ТЕЛЕФОН</button>
+</div>
+<div id="dead-screen">
+  <h2>💀 ВЫЛЕТЕЛ!</h2>
+  <div id="dead-time">ВРЕМЯ: 0.0s</div>
+  <button class="btn btn-play" onclick="restartGame()">↺ СНОВА</button>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+// ═══════════════════════════════════════════════════════════
+//  КОНСТАНТЫ
+// ═══════════════════════════════════════════════════════════
+const GRAVITY   = -30;    // сильная гравитация — быстрый падёж
+const JUMP_F    = 10.25;  // ровно 1.75 блока высоты
+const WALK_SPD  = 5.0;
+const DASH_F    = 18;
+const DASH_CD   = 1.6;
+const PLAYER_R  = 0.3;    // радиус игрока (AABB half-size XZ)
+const PLAYER_H  = 1.8;    // высота игрока
+const EYE_H     = 1.7;    // высота глаз от ног
+const FLOOR_Y   = 0.0;    // Y поверхности арены
+
+// Арена
+const A_LEN = 20;   // Z: -10..+10
+const A_WID = 10;   // X: -5..+5
+
+// ═══════════════════════════════════════════════════════════
+//  ГЛОБАЛЬНОЕ СОСТОЯНИЕ
+// ═══════════════════════════════════════════════════════════
+let scene, camera, renderer, clock;
+let gameState = 'menu';
+let isVR = false, isDesktop = false, isMobile = false;
+let mobileJoy = { x: 0, y: 0 }; // джойстик [-1..1]
+let controllers = [];
+
+// Игрок
+let pPos = new THREE.Vector3();
+let pVel = new THREE.Vector3();
+let pOnGround = false;
+let pGroup;
+// Для стояния на блоке:
+let pPlatformBlock = null; // ссылка на блок под игроком
+
+let surviveTime = 0;
+let dashCD = 0, isDashing = false, dashTimer = 0, jumpCD = 0;
+let yaw = 0, pitch = 0, pointerLocked = false;
+let keys = {};
+let audioCtx = null;
+
+// Блоки
+let dashBlocks = [];
+let breakBlocks = [];
+let wallObstacles = [];
+let spawnT = 0, spawnInterval = 2.0, blockSpeed = 4.0;
+
+// Лазеры
+let laserMeshes = []; // { mesh, innerMesh }
+
+// VR prev
+let gpPrev = { a:false, b:false, snapLocked:false, jumpHeld:false, dashHeld:false };
+
+// ═══════════════════════════════════════════════════════════
+//  РУКИ
+// ═══════════════════════════════════════════════════════════
+//  РУКИ — v3
+// ═══════════════════════════════════════════════════════════
+let vrHands = [null, null];
+
+const SKIN = new THREE.MeshStandardMaterial({ color:0xd4956a, roughness:0.75, metalness:0.0 });
+const NAIL = new THREE.MeshStandardMaterial({ color:0xeec89a, roughness:0.25, metalness:0.05 });
+
+// Фаланга — BoxGeometry.
+// translate двигает геометрию так что z=0 это основание, z=-len это конец.
+// Никакого position.z на меше — pivot сразу в нужном месте.
+function makePhal(len, w, h) {
+  const g = new THREE.BoxGeometry(w, h, len);
+  g.translate(0, 0, -len / 2); // сдвиг геометрии: основание в z=0, конец в z=-len
+  return new THREE.Mesh(g, SKIN);
+}
+
+// Данные пальцев: x=позиция на ладони, z0=начало Z (отрицательный = вперёд),
+// L=длины [проксим, средн, дист], W=ширина, H=толщина
+// sy=угол spread (rotation.y корня), isThumb=особая кинематика
+const FDATA = [
+  // большой — корень сбоку, вперёд не выдаётся
+  { x: 0.040, z0: 0.010, L:[0.038,0.028,0.022], W:0.013, H:0.011, sy: 0.0, isThumb:true },
+  // указательный
+  { x: 0.028, z0:-0.055, L:[0.058,0.036,0.026], W:0.012, H:0.010, sy: 0.18 },
+  // средний
+  { x: 0.009, z0:-0.058, L:[0.066,0.042,0.030], W:0.013, H:0.010, sy: 0.00 },
+  // безымянный
+  { x:-0.011, z0:-0.055, L:[0.058,0.038,0.027], W:0.012, H:0.010, sy:-0.18 },
+  // мизинец
+  { x:-0.029, z0:-0.047, L:[0.042,0.028,0.020], W:0.010, H:0.009, sy:-0.33 },
+];
+
+function buildHandMesh(handedness) {
+  const isLeft = handedness === 'left';
+  const mx = isLeft ? 1 : -1;
+  const group = new THREE.Group();
+
+  // ── ЛАДОНЬ: плоский box ──────────────────────────────────
+  const palmG = new THREE.BoxGeometry(0.092, 0.017, 0.068, 3, 1, 3);
+  group.add(new THREE.Mesh(palmG, SKIN));
+
+  // ── ЗАПЯСТЬЕ ─────────────────────────────────────────────
+  const wg = new THREE.CylinderGeometry(1,1,0.050,12);
+  const wp = wg.attributes.position;
+  for (let i=0;i<wp.count;i++){wp.setX(i,wp.getX(i)*0.026);wp.setZ(i,wp.getZ(i)*0.016);}
+  wg.computeVertexNormals();
+  const wrist = new THREE.Mesh(wg, SKIN);
+  wrist.rotation.x = Math.PI/2;
+  wrist.position.z = 0.052;
+  group.add(wrist);
+
+  // ── ПАЛЬЦЫ ───────────────────────────────────────────────
+  const fingerBones = [];
+
+  FDATA.forEach(fd => {
+    const root = new THREE.Group();
+    // Корень на поверхности ладони (y=+0.009 = тыльная сторона)
+    root.position.set(fd.x * mx, 0.009, fd.z0);
+
+    if (fd.isThumb) {
+      // Большой: наклон вбок и немного вперёд
+      root.rotation.z = mx * 0.52;
+      root.rotation.x = 0.18;
+    } else {
+      root.rotation.y = fd.sy * mx;
+    }
+    group.add(root);
+
+    const chain = [];
+    let parent = root;
+    fd.L.forEach((len, bi) => {
+      const pivot = new THREE.Group();
+      // Каждый следующий pivot — в конце предыдущей фаланги
+      pivot.position.z = (bi === 0) ? 0 : -fd.L[bi-1];
+      pivot.add(makePhal(len, fd.W, fd.H));
+
+      // Ноготь на последней фаланге
+      if (bi === 2) {
+        const ng = new THREE.BoxGeometry(fd.W*1.55, 0.003, len*0.58);
+        const nm = new THREE.Mesh(ng, NAIL);
+        nm.position.set(0, fd.H*0.52, -len*0.54);
+        pivot.add(nm);
+      }
+
+      parent.add(pivot);
+      chain.push(pivot);
+      parent = pivot;
+    });
+
+    fingerBones.push({ root, chain, fd });
+  });
+
+  group.fingerBones = fingerBones;
+  group.isLeft = isLeft;
+  setHandPose(group, 0);
+  return group;
+}
+
+// curl: 0=открытая ладонь, 1=сжатый кулак
+function setHandPose(g, curl) {
+  const mx = g.isLeft ? 1 : -1;
+  g.fingerBones.forEach(({ root, chain, fd }) => {
+    if (fd.isThumb) {
+      chain[0].rotation.x = 0.10 + curl * 0.65;
+      chain[0].rotation.z = mx * (0.0 - curl * 0.60);
+      chain[1].rotation.x = curl * 1.05;
+      chain[2].rotation.x = curl * 0.70;
+    } else {
+      // Полный кулак: ~90° каждая фаланга — π/2 = 1.5708
+      // Проксимальная чуть меньше чтобы не вылезала за ладонь
+      chain[0].rotation.x = curl * 1.52;
+      chain[1].rotation.x = curl * 1.57;
+      chain[2].rotation.x = curl * 1.30;
+      root.rotation.y = fd.sy * mx * (1 - curl * 0.92);
+    }
+  });
+}
+
+function createVRHands() {
+  for (let i = 0; i < 2; i++) {
+    const ctrl = controllers[i];
+    if (!ctrl) continue;
+    const handedness = i === 0 ? 'left' : 'right';
+    const hg = buildHandMesh(handedness);
+    // Рука совпадает с позицией контроллера Quest 3
+    // Небольшой поворот чтобы ладонь смотрела вперёд-вниз
+    hg.rotation.x = -0.20;
+    hg.position.set(0, -0.01, -0.02);
+    ctrl.add(hg);
+    vrHands[i] = { group: hg, curl: 0, handedness };
+  }
+}
+
+// ═══════════════════════════════════════════════════════════
+//  ЗВЁЗДЫ
+// ═══════════════════════════════════════════════════════════
+function buildStars() {
+  // Туманность / градиент фона — большая сфера с шейдером
+  const skyGeo = new THREE.SphereGeometry(90, 32, 16);
+  const skyMat = new THREE.ShaderMaterial({
+    side: THREE.BackSide,
+    uniforms: { uTime: { value: 0 } },
+    vertexShader: [
+      'varying vec3 vDir;',
+      'void main() { vDir = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }'
+    ].join('\n'),
+    fragmentShader: [
+      'varying vec3 vDir;',
+      'uniform float uTime;',
+      'void main() {',
+      '  vec3 d = normalize(vDir);',
+      // Горизонт — тёмно-синий, зенит — почти чёрный с фиолетовым
+      '  float h = d.y * 0.5 + 0.5;',
+      '  vec3 zenith = vec3(0.02, 0.01, 0.06);',
+      '  vec3 horizon = vec3(0.04, 0.02, 0.12);',
+      '  vec3 col = mix(horizon, zenith, h);',
+      // Туманность: несколько цветных пятен
+      '  float n1 = sin(d.x*3.1+1.2)*sin(d.z*2.7+0.8)*0.5+0.5;',
+      '  float n2 = sin(d.x*1.9+3.0)*sin(d.y*2.3+1.1)*0.5+0.5;',
+      '  col += vec3(0.06,0.0,0.12) * n1 * n1 * (1.0-h);',
+      '  col += vec3(0.0,0.03,0.10) * n2 * h;',
+      '  gl_FragColor = vec4(col, 1.0);',
+      '}'
+    ].join('\n'),
+    depthWrite: false,
+  });
+  const sky = new THREE.Mesh(skyGeo, skyMat);
+  sky.name = 'skyDome';
+  scene.add(sky);
+
+  // Звёзды — два слоя: крупные + мелкие
+  function makeStarField(count, size, spread, colorA, colorB) {
+    const positions = new Float32Array(count * 3);
+    const colors    = new Float32Array(count * 3);
+    const sizes     = new Float32Array(count);
+    const ca = new THREE.Color(colorA);
+    const cb = new THREE.Color(colorB);
+    for (let i = 0; i < count; i++) {
+      // Равномерно по сфере
+      const theta = Math.random() * Math.PI * 2;
+      const phi   = Math.acos(2 * Math.random() - 1);
+      const r     = spread * (0.85 + Math.random() * 0.15);
+      positions[i*3]   = r * Math.sin(phi) * Math.cos(theta);
+      positions[i*3+1] = r * Math.sin(phi) * Math.sin(theta);
+      positions[i*3+2] = r * Math.cos(phi);
+      // Цвет: микс между холодным и тёплым
+      const t = Math.random();
+      const c = ca.clone().lerp(cb, t);
+      colors[i*3]   = c.r;
+      colors[i*3+1] = c.g;
+      colors[i*3+2] = c.b;
+      sizes[i] = size * (0.4 + Math.random() * 0.6);
+    }
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+    geo.setAttribute('color',    new THREE.BufferAttribute(colors, 3));
+    geo.setAttribute('size',     new THREE.BufferAttribute(sizes, 1));
+    const mat = new THREE.ShaderMaterial({
+      uniforms: { uTime: { value: 0 } },
+      vertexShader: [
+        'attribute float size;',
+        'varying vec3 vColor;',
+        'uniform float uTime;',
+        'void main() {',
+        '  vColor = color;',
+        // Мерцание — каждая звезда со своей фазой
+        '  float flicker = 0.75 + 0.25 * sin(uTime * 2.0 + position.x * 13.7 + position.z * 7.3);',
+        '  vec4 mv = modelViewMatrix * vec4(position, 1.0);',
+        '  gl_PointSize = size * flicker * (280.0 / -mv.z);',
+        '  gl_Position = projectionMatrix * mv;',
+        '}'
+      ].join('\n'),
+      fragmentShader: [
+        'varying vec3 vColor;',
+        'void main() {',
+        '  vec2 uv = gl_PointCoord - 0.5;',
+        '  float d = length(uv);',
+        '  if (d > 0.5) discard;',
+        // Мягкий диск с ореолом
+        '  float core  = smoothstep(0.5, 0.1, d);',
+        '  float glow  = smoothstep(0.5, 0.0, d) * 0.5;',
+        '  float alpha = core + glow;',
+        '  gl_FragColor = vec4(vColor * (0.8 + core * 0.2), alpha);',
+        '}'
+      ].join('\n'),
+      transparent: true,
+      depthWrite:  false,
+      vertexColors: true,
+      blending: THREE.AdditiveBlending,
+    });
+    const pts = new THREE.Points(geo, mat);
+    pts.name = 'stars';
+    scene.add(pts);
+    return mat;
+  }
+
+  // Мелкие далёкие звёзды
+  starMaterials.push(makeStarField(800, 1.8, 78, 0xaabbff, 0xffeedd));
+  // Яркие крупные звёзды
+  starMaterials.push(makeStarField(80, 3.5, 75, 0xffffff, 0xaaddff));
+  // Небо
+  starMaterials.push(skyMat);
+}
+
+// Кэш материалов звёзд и неба для обновления без traverse
+const starMaterials = [];
+
+// Обновляем uTime в звёздах и небе каждый кадр
+function updateStars(t) {
+  for (let i = 0; i < starMaterials.length; i++) {
+    starMaterials[i].uniforms.uTime.value = t;
+  }
+}
+
+// ═══════════════════════════════════════════════════════════
+//  INIT
+// ═══════════════════════════════════════════════════════════
+function init() {
+  scene = new THREE.Scene();
+  scene.background = null; // звёзды через geometry
+  clock = new THREE.Clock();
+
+  camera = new THREE.PerspectiveCamera(80, innerWidth/innerHeight, 0.01, 120);
+
+  renderer = new THREE.WebGLRenderer({ antialias: false });
+  renderer.setSize(innerWidth, innerHeight);
+  renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5));
+  renderer.xr.enabled = true;
+  renderer.xr.setFramebufferScaleFactor(0.8); // снижаем нагрузку в VR
+  document.body.appendChild(renderer.domElement);
+
+  setupLighting();
+  buildArena();
+  buildStars();
+  setupPlayer();
+  setupDesktopControls();
+
+  window.addEventListener('resize', () => {
+    camera.aspect = innerWidth/innerHeight;
+    camera.updateProjectionMatrix();
+    renderer.setSize(innerWidth, innerHeight);
+  });
+
+  renderer.setAnimationLoop(animate);
+}
+
+// ═══════════════════════════════════════════════════════════
+//  ОСВЕЩЕНИЕ
+// ═══════════════════════════════════════════════════════════
+function setupLighting() {
+  // Основное окружающее (холодное, VR-атмосфера)
+  scene.add(new THREE.AmbientLight(0x1a2255, 1.0));
+
+  // Направленный (основной, холодно-белый)
+  const sun = new THREE.DirectionalLight(0xaabfff, 0.8);
+  sun.position.set(4, 12, 6);
+  scene.add(sun);
+
+  // Тёплый заполняющий — важно для кожи! Имитирует отражение от арены
+  const fill = new THREE.DirectionalLight(0xff9966, 0.35);
+  fill.position.set(-3, 2, -4);
+  scene.add(fill);
+
+  // Нижний рикошет (слабый тёплый снизу, как от пола)
+  const bounce = new THREE.DirectionalLight(0xffaa55, 0.15);
+  bounce.position.set(0, -4, 0);
+  scene.add(bounce);
+}
+
+// ═══════════════════════════════════════════════════════════
+//  АРЕНА
+// ═══════════════════════════════════════════════════════════
+function buildArena() {
+  // Пол
+  const floorMat = new THREE.MeshStandardMaterial({
+    color:0x080820, roughness:0.9, metalness:0.1
+  });
+  const PLAY_LEN = A_LEN - 4;
+  const floor = new THREE.Mesh(new THREE.BoxGeometry(A_WID, 0.4, PLAY_LEN), floorMat);
+  floor.position.set(0, -0.2, 0);
+  scene.add(floor);
+
+  // Фиолетовая сетка по всей арене
+  const gridLineMat = new THREE.LineBasicMaterial({ color:0xcc00ff, transparent:true, opacity:0.85 });
+  const gridVerts = [];
+  const cols = 10, rows = 16; const GRID_LEN = A_LEN - 4;
+  for (let i = 0; i <= cols; i++) {
+    const x = -A_WID/2 + i * (A_WID/cols);
+    gridVerts.push(x, 0.02, -GRID_LEN/2,  x, 0.02, GRID_LEN/2);
+  }
+  for (let j = 0; j <= rows; j++) {
+    const z = -GRID_LEN/2 + j * (GRID_LEN/rows);
+    gridVerts.push(-A_WID/2, 0.02, z,  A_WID/2, 0.02, z); // grid z
+  }
+  const gridLineGeo = new THREE.BufferGeometry();
+  gridLineGeo.setAttribute('position', new THREE.Float32BufferAttribute(gridVerts, 3));
+  scene.add(new THREE.LineSegments(gridLineGeo, gridLineMat));
+
+  // Верхняя перемычка над лазерами
+  const wallH = 3.5, wallD = A_LEN - 4;
+  const frameMat = new THREE.MeshStandardMaterial({ color:0x112233, roughness:0.3, metalness:0.95 });
+  [-A_WID/2, A_WID/2].forEach(cx => {
+    const bar = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.12, wallD), frameMat);
+    bar.position.set(cx, wallH, 0);
+    scene.add(bar);
+    // Свечение сверху
+    const barGlow = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.22, wallD),
+      new THREE.MeshBasicMaterial({ color:0x00ccff, transparent:true, opacity:0.2, depthWrite:false }));
+    barGlow.position.set(cx, wallH, 0);
+    scene.add(barGlow);
+  });
+
+  // Лазерные стены — X-стороны
+  buildLaserWall(-A_WID/2, 0x00ccff, 0x0088ff);
+  buildLaserWall( A_WID/2, 0x00ccff, 0x0088ff);
+
+
+
+
+}
+
+function makeLaserBeam(x, y, z, axis, length, colA) {
+  // Внешнее свечение
+  const glowGeo = axis === 'Z'
+    ? new THREE.BoxGeometry(0.18, 0.18, length)
+    : new THREE.BoxGeometry(0.18, length, 0.18);
+  const glowMat = new THREE.MeshBasicMaterial({ color: colA, transparent:true, opacity:0.12, depthWrite:false });
+  const glowMesh = new THREE.Mesh(glowGeo, glowMat);
+  glowMesh.position.set(x, y, z);
+  scene.add(glowMesh);
+
+  // Средний луч
+  const midGeo = axis === 'Z'
+    ? new THREE.BoxGeometry(0.07, 0.07, length)
+    : new THREE.BoxGeometry(0.07, length, 0.07);
+  const midMat = new THREE.MeshBasicMaterial({ color: colA, transparent:true, opacity:0.5, depthWrite:false });
+  const midMesh = new THREE.Mesh(midGeo, midMat);
+  midMesh.position.set(x, y, z);
+  scene.add(midMesh);
+
+  // Яркое ядро
+  const coreGeo = axis === 'Z'
+    ? new THREE.BoxGeometry(0.022, 0.022, length)
+    : new THREE.BoxGeometry(0.022, length, 0.022);
+  const coreMat = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent:true, opacity:1.0, depthWrite:false });
+  const coreMesh = new THREE.Mesh(coreGeo, coreMat);
+  coreMesh.position.set(x, y, z);
+  scene.add(coreMesh);
+
+  return { glowMat, midMat, coreMat };
+}
+
+function buildLaserWall(x, colA, colB) {
+  const wallH = 3.5, wallD = A_LEN - 4;
+
+  const beams = [];    // все материалы лучей для анимации
+  const lights = [];
+
+  // Горизонтальные лучи (вдоль Z) на разных высотах
+  const hHeights = [0.4, 0.95, 1.55, 2.2, 2.9];
+  hHeights.forEach(hy => {
+    const b = makeLaserBeam(x, hy, 0, 'Z', wallD, colA);
+    beams.push({ ...b, baseY: hy, type: 'H' });
+    // PointLight убран — дорого в VR
+  });
+
+  // Вертикальные лучи (вдоль Y) в разных точках Z
+  const vZpositions = [-wallD/2 + 1, -wallD/4, 0, wallD/4, wallD/2 - 1];
+  vZpositions.forEach(vz => {
+    const b = makeLaserBeam(x, wallH/2, vz, 'Y', wallH, colA);
+    beams.push({ ...b, baseZ: vz, type: 'V' });
+  });
+
+  // Столбики-узлы на пересечениях
+  hHeights.forEach(hy => {
+    vZpositions.forEach(vz => {
+      const nodeMat = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent:true, opacity:0.9, depthWrite:false });
+      const node = new THREE.Mesh(new THREE.SphereGeometry(0.045, 8, 8), nodeMat);
+      node.position.set(x, hy, vz);
+      scene.add(node);
+      beams.push({ coreMat: nodeMat, type: 'NODE' });
+    });
+  });
+
+  // Напольная светящаяся полоса
+  const floorMat = new THREE.MeshBasicMaterial({ color: colA, transparent:true, opacity:0.5, depthWrite:false });
+  const floorGlow = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.03, wallD), floorMat);
+  floorGlow.position.set(x, 0.015, 0);
+  scene.add(floorGlow);
+  beams.push({ glowMat: floorMat, type: 'FLOOR' });
+
+  // Фиктивные mat/innerMat чтобы не сломать старый код анимации
+  const mat = new THREE.MeshBasicMaterial({ transparent:true, opacity:0 });
+  const innerMat = new THREE.MeshBasicMaterial({ transparent:true, opacity:0 });
+  const pl = lights[0];
+
+  laserMeshes.push({ mat, innerMat, glowMat: null, midMat: null, lights, scanMeshes: null, floorGlowMat: null, beams });
+}
+
+
+// ═══════════════════════════════════════════════════════════
+//  ИГРОК
+// ═══════════════════════════════════════════════════════════
+function setupPlayer() {
+  pGroup = new THREE.Group();
+  scene.add(pGroup);
+  pGroup.add(camera);
+  camera.position.set(0, EYE_H, 0);
+
+  pPos.set(0, FLOOR_Y, 0);
+  pVel.set(0, 0, 0);
+  pOnGround = true;
+  pPlatformBlock = null;
+
+  pGroup.position.copy(pPos);
+}
+
+// ═══════════════════════════════════════════════════════════
+//  DESKTOP CONTROLS
+// ═══════════════════════════════════════════════════════════
+function setupDesktopControls() {
+  window.addEventListener('keydown', e => {
+    keys[e.code] = true;
+    if (e.code === 'Space' && gameState === 'playing') doJump();
+    if (e.code === 'KeyE'  && gameState === 'playing') doDash();
+  });
+  window.addEventListener('keyup', e => { keys[e.code] = false; });
+
+  renderer.domElement.addEventListener('click', () => {
+    initAudio();
+    if (isDesktop && gameState === 'playing') renderer.domElement.requestPointerLock();
+  });
+  document.addEventListener('pointerlockchange', () => {
+    pointerLocked = document.pointerLockElement === renderer.domElement;
+  });
+  document.addEventListener('mousemove', e => {
+    if (!pointerLocked) return;
+    yaw   -= e.movementX * 0.002;
+    pitch  = Math.max(-Math.PI/3, Math.min(Math.PI/3, pitch - e.movementY * 0.002));
+  });
+}
+
+// ═══════════════════════════════════════════════════════════
+//  МОБИЛЬНЫЕ КОНТРОЛЫ
+// ═══════════════════════════════════════════════════════════
+function setupMobileControls() {
+  const jZone  = document.getElementById('joystick-zone');
+  const jKnob  = document.getElementById('joystick-knob');
+  const lZone  = document.getElementById('look-zone');
+  const btnJ   = document.getElementById('btn-jump');
+  const btnD   = document.getElementById('btn-dash');
+
+  const JR = 65; // радиус зоны джойстика (px)
+
+  let jTouchId = null, jCx = 0, jCy = 0;
+  let lTouchId = null, lPrevX = 0, lPrevY = 0;
+
+  // ── ДЖОЙСТИК ──────────────────────────────────────────────
+  function joyUpdate(cx, cy, tx, ty) {
+    let dx = tx - cx, dy = ty - cy;
+    const dist = Math.sqrt(dx*dx + dy*dy);
+    if (dist > JR) { dx = dx/dist*JR; dy = dy/dist*JR; }
+    jKnob.style.transform = `translate(calc(-50% + ${dx}px), calc(-50% + ${dy}px))`;
+    mobileJoy.x =  dx / JR;
+    mobileJoy.y =  dy / JR; // положительный dy = вниз = назад
+  }
+  function joyReset() {
+    jKnob.style.transform = 'translate(-50%,-50%)';
+    mobileJoy.x = 0; mobileJoy.y = 0;
+  }
+
+  jZone.addEventListener('touchstart', e => {
+    e.preventDefault();
+    if (jTouchId !== null) return;
+    const t = e.changedTouches[0];
+    jTouchId = t.identifier;
+    const r = jZone.getBoundingClientRect();
+    jCx = r.left + r.width/2;
+    jCy = r.top  + r.height/2;
+    joyUpdate(jCx, jCy, t.clientX, t.clientY);
+  }, { passive: false });
+
+  jZone.addEventListener('touchmove', e => {
+    e.preventDefault();
+    for (const t of e.changedTouches) {
+      if (t.identifier === jTouchId) joyUpdate(jCx, jCy, t.clientX, t.clientY);
+    }
+  }, { passive: false });
+
+  const joyEnd = e => {
+    for (const t of e.changedTouches) {
+      if (t.identifier === jTouchId) { jTouchId = null; joyReset(); }
+    }
+  };
+  jZone.addEventListener('touchend',    joyEnd, { passive: false });
+  jZone.addEventListener('touchcancel', joyEnd, { passive: false });
+
+  // ── ВЗГЛЯД (правая зона — свайп) ──────────────────────────
+  lZone.addEventListener('touchstart', e => {
+    e.preventDefault();
+    if (lTouchId !== null) return;
+    const t = e.changedTouches[0];
+    lTouchId = t.identifier;
+    lPrevX = t.clientX;
+    lPrevY = t.clientY;
+  }, { passive: false });
+
+  lZone.addEventListener('touchmove', e => {
+    e.preventDefault();
+    for (const t of e.changedTouches) {
+      if (t.identifier !== lTouchId) continue;
+      const dx = t.clientX - lPrevX;
+      const dy = t.clientY - lPrevY;
+      lPrevX = t.clientX;
+      lPrevY = t.clientY;
+      yaw   -= dx * 0.005;
+      pitch  = Math.max(-Math.PI/3, Math.min(Math.PI/3, pitch - dy * 0.005));
+    }
+  }, { passive: false });
+
+  const lookEnd = e => {
+    for (const t of e.changedTouches) {
+      if (t.identifier === lTouchId) lTouchId = null;
+    }
+  };
+  lZone.addEventListener('touchend',    lookEnd, { passive: false });
+  lZone.addEventListener('touchcancel', lookEnd, { passive: false });
+
+  // ── КНОПКИ ────────────────────────────────────────────────
+  btnJ.addEventListener('touchstart', e => {
+    e.preventDefault();
+    if (gameState === 'playing') doJump();
+  }, { passive: false });
+
+  btnD.addEventListener('touchstart', e => {
+    e.preventDefault();
+    if (gameState === 'playing') doDash();
+  }, { passive: false });
+}
+
+// ═══════════════════════════════════════════════════════════
+//  VR ВХОД
+// ═══════════════════════════════════════════════════════════
+async function enterVR() {
+  if (!navigator.xr) { alert('WebXR не поддерживается'); return; }
+  try {
+    const session = await navigator.xr.requestSession('immersive-vr', {
+      requiredFeatures: ['local-floor']
+    });
+    renderer.xr.setSession(session);
+    isVR = true;
+    controllers = [];
+    vrHands = [null, null];
+    for (let i = 0; i < 2; i++) {
+      const ctrl = renderer.xr.getController(i);
+      // Добавляем контроллер в pGroup чтобы он двигался вместе с игроком
+      pGroup.add(ctrl);
+      controllers.push(ctrl);
+    }
+    createVRHands();
+    document.getElementById('start-screen').style.display = 'none';
+    startGame();
+    initAudio();
+  } catch(e) { alert('VR ошибка: ' + e.message); }
+}
+
+// ═══════════════════════════════════════════════════════════
+//  FLOW
+// ═══════════════════════════════════════════════════════════
+function startVR()      { enterVR(); }
+function startDesktop() {
+  isDesktop = true;
+  document.getElementById('start-screen').style.display = 'none';
+  startGame();
+  initAudio();
+}
+function startMobile() {
+  isMobile = true;
+  document.getElementById('start-screen').style.display = 'none';
+  document.getElementById('mobile-controls').style.display = 'block';
+  document.getElementById('hint-ui').style.display = 'none';
+  startGame();
+  initAudio();
+  setupMobileControls();
+}
+
+function startGame() {
+  gameState = 'playing';
+  surviveTime = 0;
+  dashCD = 0; isDashing = false; dashTimer = 0; jumpCD = 0;
+  spawnT = 0; spawnInterval = 2.0; blockSpeed = 4.0;
+  chunkTimer = 1.5; chunkQueue = []; inChunk = false; waveCount = 0; lastChunkType = -1;
+
+  isFalling = false; fallTimer = 0;
+  dashBlocks.forEach(b => scene.remove(b.mesh));
+  dashBlocks = [];
+  breakBlocks.forEach(b => scene.remove(b.mesh));
+  breakBlocks = [];
+  wallObstacles.forEach(b => scene.remove(b.mesh));
+  wallObstacles = [];
+  activeShards.forEach(s => scene.remove(s.mesh));
+  activeShards = [];
+
+  pPos.set(0, FLOOR_Y, 0);
+  pVel.set(0, 0, 0);
+  pOnGround = true;
+  pPlatformBlock = null;
+  pGroup.position.copy(pPos);
+  pGroup.rotation.y = 0;
+  camera.position.set(0, EYE_H, 0);
+  if (!isVR) camera.rotation.x = 0;
+  if (!isVR) { yaw = 0; pitch = 0; } else { pitch = 0; } // в VR yaw не сбрасываем
+  gpPrev = { a:false, b:false, snapLocked:false, jumpHeld:false };
+}
+
+let isFalling = false;
+let fallTimer = 0;
+const FALL_DURATION = 1.2; // секунд до смерти
+
+function startFall() {
+  if (isFalling || gameState !== 'playing') return;
+  isFalling = true;
+  fallTimer = 0;
+  pVel.y = -18; // резкий провал вниз
+  pVel.x *= 0.2;
+  pVel.z *= 0.2;
+  playSound(120, 0.3, 'sawtooth');
+}
+
+function updateFall(delta) {
+  if (!isFalling) return;
+  fallTimer += delta;
+
+  // Тряска камеры — нарастает к концу
+  const shake = (fallTimer / FALL_DURATION) * 0.12;
+  if (!isVR) {
+    camera.position.x = (Math.random() - 0.5) * shake;
+    camera.position.z = (Math.random() - 0.5) * shake;
+  }
+
+  // Затемнение снизу вверх
+  const ov = document.getElementById('overlay');
+  ov.style.background = 'rgba(0,0,0,1)';
+  ov.style.opacity = String(Math.min(fallTimer / FALL_DURATION, 1));
+
+  if (fallTimer >= FALL_DURATION) {
+    isFalling = false;
+    camera.position.x = 0;
+    camera.position.z = 0;
+    ov.style.opacity = '0';
+    playerDead('fall');
+  }
+}
+
+function playerDead(reason) {
+  if (gameState !== 'playing') return;
+  gameState = 'dead';
+  if (isMobile) { document.getElementById('mobile-controls').style.display = 'none'; mobileJoy.x = 0; mobileJoy.y = 0; }
+  document.getElementById('dead-time').textContent = 'ВРЕМЯ: ' + surviveTime.toFixed(1) + 's';
+  document.getElementById('dead-screen').style.display = 'flex';
+  const ov = document.getElementById('overlay');
+  ov.style.background = reason === 'laser' ? 'rgba(0,180,255,0.35)' : 'rgba(255,0,0,0.4)';
+  ov.style.opacity = '1';
+  setTimeout(() => { ov.style.opacity = '0'; }, 600);
+  playSound(reason === 'laser' ? 80 : 60, 0.5, 'sawtooth');
+  setTimeout(() => playSound(40, 0.3, 'sine'), 150);
+}
+
+function restartGame() {
+  document.getElementById('dead-screen').style.display = 'none';
+  if (isMobile) document.getElementById('mobile-controls').style.display = 'block';
+  startGame();
+}
+
+// ═══════════════════════════════════════════════════════════
+//  ДЕЙСТВИЯ
+// ═══════════════════════════════════════════════════════════
+function doJump() {
+  if (pOnGround && jumpCD <= 0) {
+    pVel.y = JUMP_F;
+    pOnGround = false;
+    pPlatformBlock = null;
+    jumpCD = 0.3;
+    playSound(280, 0.13, 'sine');
+  }
+}
+
+function doDash() {
+  if (dashCD > 0 || gameState !== 'playing') return;
+  isDashing = true;
+  dashTimer = 0.15;
+  dashCD = DASH_CD;
+  // Направление — куда смотрит камера/игрок
+  const dx = -Math.sin(yaw);
+  const dz = -Math.cos(yaw);
+  pVel.x = dx * DASH_F;
+  pVel.z = dz * DASH_F;
+  // Вертикальный буст дэша — только если уже в воздухе (прыгнул)
+  // Это позволяет перепрыгнуть 1.75 → ~1.92 блока, но не с земли
+  if (!pOnGround) {
+    pVel.y = Math.max(pVel.y, 7.5);
+  }
+  playSound(520, 0.18, 'square');
+  setTimeout(() => playSound(740, 0.1, 'sine'), 70);
+}
+
+// ═══════════════════════════════════════════════════════════
+//  ЦВЕТА И ХЕЛПЕРЫ
+// ═══════════════════════════════════════════════════════════
+const BLOCK_COLORS = [
+  { col: 0xffee00, emit: 0xffdd00, light: 0xffcc00 }, // жёлтый
+  { col: 0xff3355, emit: 0xff1133, light: 0xff2244 }, // красный/розовый
+  { col: 0x00ff88, emit: 0x00dd66, light: 0x00ff77 }, // зелёный
+  { col: 0xff8800, emit: 0xff6600, light: 0xff7700 }, // оранжевый
+];
+
+function makeBlockMesh(bw, bh, bd, colorDef) {
+  const mat = new THREE.MeshStandardMaterial({
+    color: colorDef.col, emissive: colorDef.emit,
+    emissiveIntensity: 0.55, roughness: 0.3, metalness: 0.0,
+  });
+  const mesh = new THREE.Mesh(new THREE.BoxGeometry(bw, bh, bd), mat);
+  const outlineMat = new THREE.MeshBasicMaterial({ color: 0x000000, side: THREE.BackSide });
+  mesh.add(new THREE.Mesh(new THREE.BoxGeometry(bw*1.08, bh*1.08, bd*1.08), outlineMat));
+  // PointLight убран — слишком дорого в VR (рендер 2 глаза)
+  return mesh;
+}
+
+function pushBlock(mesh, xPos, yPos, startZ, dirZ, speed, bw, bh, bd) {
+  mesh.position.set(xPos, yPos, startZ);
+  scene.add(mesh);
+  dashBlocks.push({ mesh, dirZ, speed,
+    halfW: bw/2, halfH: bh/2, halfD: bd/2,
+    prevZ: startZ, prevX: xPos });
+}
+
+// (old wave system removed — replaced by chunk system below)
+
+function spawnOneBlock(x, bh, bw, bd, ci, spd) {
+  const c = BLOCK_COLORS[ci !== undefined ? ci : Math.floor(Math.random()*4)];
+  const m = makeBlockMesh(bw, bh, bd, c);
+  pushBlock(m, x, bh/2, -A_LEN/2-2, 1, spd, bw, bh, bd);
+}
+
+// ═══════════════════════════════════════════════════════════
+//  ЧАНКИ — система волн с КД между чанками
+//  Каждый чанк = серия из паттернов подряд с задержкой CHUNK_GAP
+//  После чанка — пауза CHUNK_PAUSE секунд (пусто)
+// ═══════════════════════════════════════════════════════════
+const CHUNK_PAUSE = 2.5;
+const CHUNK_GAP   = 1.4;  // время между рядами внутри чанка (блок летит ~2с через арену)
+
+let chunkTimer    = 0;
+let chunkQueue    = [];
+let inChunk       = false;
+let waveCount     = 0;
+let lastChunkType = -1;
+
+// ── СТРОИТЕЛЬНЫЕ БЛОКИ ─────────────────────────────────────
+
+// Арена X: -5..+5 (ширина 10). 6 колонок с шагом 1.55.
+const ROW_XS = [-4.625, -3.075, -1.525, 0.025, 1.575, 3.125];
+
+function rowBlock(x, spd, ci) {
+  spawnOneBlock(x, 2.2, 1.55, 1.0, ci !== undefined ? ci : 1, spd);
+}
+function rowLow(x, spd) {
+  spawnOneBlock(x, 1.0, 1.55, 1.0, 0, spd);
+}
+function rowBreak(x, spd, ci) {
+  const cd = BLOCK_COLORS[ci !== undefined ? ci : 1];
+  const bw = 1.55, bh = 2.2, bd = 1.0;
+  const m = makeBreakMesh(bw, bh, bd, cd);
+  pushBreakBlock(m, x, bh, -A_LEN/2 - 2, 1, spd, bw, bd);
+}
+
+// Полный ряд с одной дыркой (гапом)
+function fullRowGap(gapIdx, spd, ci) {
+  for (let i = 0; i < 6; i++) {
+    if (i === gapIdx) continue;
+    rowBlock(ROW_XS[i], spd, ci);
+  }
+}
+
+// Полный ряд с двумя дырками рядом (широкий проход)
+function fullRowWide(gapIdx, spd, ci) {
+  const g2 = Math.min(gapIdx + 1, 5);
+  for (let i = 0; i < 6; i++) {
+    if (i === gapIdx || i === g2) continue;
+    rowBlock(ROW_XS[i], spd, ci);
+  }
+}
+
+// Полный ряд низких — перепрыгни всё
+function fullRowLow(spd) {
+  for (let i = 0; i < 6; i++) rowLow(ROW_XS[i], spd);
+}
+
+// Смешанный ряд: одна половина высокая, другая низкая
+function mixedRow(highLeft, spd) {
+  for (let i = 0; i < 6; i++) {
+    const isHigh = highLeft ? i < 3 : i >= 3;
+    if (isHigh) rowBlock(ROW_XS[i], spd, 1);
+    else rowLow(ROW_XS[i], spd);
+  }
+}
+
+// Ряд: один break + остальные высокие — ТОЛЬКО дэш спасает
+function breakOnlyRow(breakIdx, spd) {
+  for (let i = 0; i < 6; i++) {
+    if (i === breakIdx) rowBreak(ROW_XS[i], spd);
+    else rowBlock(ROW_XS[i], spd, 1);
+  }
+}
+
+// Совместимость (не используется в новых чанках)
+function wallBlock(x, spd, ci) { spawnOneBlock(x, 2.0, 1.6, 1.0, ci !== undefined ? ci : 1, spd); }
+function platform(x, spd) { spawnOneBlock(x, 1.0, 2.2, 1.0, 0, spd); }
+function lowWall(x, spd, ci) { spawnOneBlock(x, 1.2, 1.6, 1.0, ci !== undefined ? ci : 2, spd); }
+function mandatoryBreak(x, spd) {
+  const bw = 1.4, bh = 2.0, bd = 1.0;
+  const m = makeBreakMesh(bw, bh, bd);
+  pushBreakBlock(m, x, bh, -A_LEN/2 - 2, 1, spd, bw, bd);
+}
+
+// ── ОПРЕДЕЛЕНИЯ ЧАНКОВ ─────────────────────────────────────
+// Стиль Stumble Guys: ряды закрыты почти полностью, надо найти проход
+
+const CHUNK_DEFS = [
+
+  // ══ ОДИНОЧНАЯ ДЫРКА — влево/вправо чтобы найти проход ════
+
+  // 0. Дырка слева (позиция 0)
+  (s) => [
+    () => fullRowGap(0, s, 1),
+    () => fullRowGap(0, s, 1),
+    () => fullRowGap(0, s, 1),
+  ],
+
+  // 1. Дырка по центру-левее (позиция 2)
+  (s) => [
+    () => fullRowGap(2, s, 1),
+    () => fullRowGap(2, s, 1),
+    () => fullRowGap(2, s, 1),
+  ],
+
+  // 2. Дырка справа (позиция 5)
+  (s) => [
+    () => fullRowGap(5, s, 1),
+    () => fullRowGap(5, s, 1),
+    () => fullRowGap(5, s, 1),
+  ],
+
+  // 3. Дырка по центру-правее (позиция 3)
+  (s) => [
+    () => fullRowGap(3, s, 3),
+    () => fullRowGap(3, s, 3),
+    () => fullRowGap(3, s, 3),
+  ],
+
+  // ══ ЗИГЗАГ — дырка переезжает ════════════════════════════
+
+  // 4. Зигзаг слева→ справа
+  (s) => [
+    () => fullRowGap(0, s, 1),
+    () => fullRowGap(5, s, 1),
+    () => fullRowGap(0, s, 1),
+    () => fullRowGap(5, s, 1),
+  ],
+
+  // 5. Зигзаг центр→ край
+  (s) => [
+    () => fullRowGap(2, s, 3),
+    () => fullRowGap(4, s, 3),
+    () => fullRowGap(1, s, 3),
+    () => fullRowGap(5, s, 3),
+  ],
+
+  // 6. Плавное движение дырки слева направо
+  (s) => [
+    () => fullRowGap(0, s, 2),
+    () => fullRowGap(1, s, 2),
+    () => fullRowGap(3, s, 2),
+    () => fullRowGap(5, s, 2),
+  ],
+
+  // 7. Плавное движение справа налево
+  (s) => [
+    () => fullRowGap(5, s, 3),
+    () => fullRowGap(4, s, 3),
+    () => fullRowGap(2, s, 3),
+    () => fullRowGap(0, s, 3),
+  ],
+
+  // ══ ШИРОКИЙ ПРОХОД — немного проще ══════════════════════
+
+  // 8. Широкий проход по центру
+  (s) => [
+    () => fullRowWide(2, s, 1),
+    () => fullRowWide(2, s, 1),
+    () => fullRowWide(2, s, 1),
+  ],
+
+  // 9. Широкий проход слева
+  (s) => [
+    () => fullRowWide(0, s, 2),
+    () => fullRowWide(0, s, 2),
+  ],
+
+  // 10. Широкий проход справа
+  (s) => [
+    () => fullRowWide(4, s, 3),
+    () => fullRowWide(4, s, 3),
+  ],
+
+  // ══ НИЗКИЕ РЯДЫ — перепрыгни всё ════════════════════════
+
+  // 11. Весь ряд низкий — прыгай или стой
+  (s) => [
+    () => fullRowLow(s),
+    () => fullRowLow(s),
+    () => fullRowLow(s),
+  ],
+
+  // 12. Низкий → высокий с дыркой → низкий
+  (s) => [
+    () => fullRowLow(s),
+    () => fullRowGap(2, s, 1),
+    () => fullRowLow(s),
+    () => fullRowGap(4, s, 1),
+  ],
+
+  // 13. Половина высоких слева, половина низких справа
+  (s) => [
+    () => mixedRow(true, s),
+    () => mixedRow(true, s),
+    () => mixedRow(false, s),
+    () => mixedRow(false, s),
+  ],
+
+  // ══ BREAK — дырка + один break рядом ════════════════════
+
+  // 14. Break слева + дырка рядом — дэш или обойди через дырку
+  (s) => [
+    () => { rowBreak(ROW_XS[0], s, 1); for(let i=1;i<6;i++) if(i!==1) rowBlock(ROW_XS[i],s,1); },
+  ],
+
+  // 15. Break по центру + дырка рядом
+  (s) => [
+    () => { rowBreak(ROW_XS[2], s, 1); for(let i=0;i<6;i++) if(i!==2&&i!==3) rowBlock(ROW_XS[i],s,1); },
+  ],
+
+  // 16. Break справа + дырка рядом
+  (s) => [
+    () => { rowBreak(ROW_XS[5], s, 1); for(let i=0;i<6;i++) if(i!==5&&i!==4) rowBlock(ROW_XS[i],s,1); },
+  ],
+
+  // 17. Break + дырка → обычный ряд с дыркой
+  (s) => [
+    () => { rowBreak(ROW_XS[2], s, 1); for(let i=0;i<6;i++) if(i!==2&&i!==3) rowBlock(ROW_XS[i],s,1); },
+    () => fullRowGap(2, s, 1),
+  ],
+];
+
+
+let lastChunkIdx = -1;
+let chunkPool = []; // перемешанный пул — никаких повторов подряд
+
+function pickNextChunk(spd) {
+  const allIndices = [0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17];
+
+  // Если пул пуст — перемешиваем заново (Fisher-Yates)
+  if (chunkPool.length === 0) {
+    chunkPool = [...allIndices];
+    for (let i = chunkPool.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [chunkPool[i], chunkPool[j]] = [chunkPool[j], chunkPool[i]];
+    }
+    // Если первый в новом пуле совпадает с последним предыдущего — меняем местами с любым другим
+    if (chunkPool[chunkPool.length - 1] === lastChunkIdx && chunkPool.length > 1) {
+      const swapWith = Math.floor(Math.random() * (chunkPool.length - 1));
+      const last = chunkPool.length - 1;
+      [chunkPool[last], chunkPool[swapWith]] = [chunkPool[swapWith], chunkPool[last]];
+    }
+  }
+
+  const idx = chunkPool.pop();
+  lastChunkIdx = idx;
+  return CHUNK_DEFS[idx](spd);
+}
+
+function startNextChunk() {
+  const spd = blockSpeed * (0.9 + Math.random() * 0.2);
+  chunkQueue = pickNextChunk(spd);
+  inChunk = true;
+  waveCount++;
+  chunkTimer = 0;
+}
+
+function tickChunkSystem(delta) {
+  chunkTimer -= delta;
+  if (chunkTimer > 0) return;
+
+  if (inChunk && chunkQueue.length > 0) {
+    // Выполняем ОДИН ряд
+    const fn = chunkQueue.shift();
+    fn();
+    if (chunkQueue.length === 0) {
+      inChunk = false;
+      chunkTimer = CHUNK_PAUSE;
+    } else {
+      chunkTimer = CHUNK_GAP;
+    }
+  } else {
+    // Пауза закончилась — начинаем новый чанк
+    inChunk = false;
+    startNextChunk();
+    if (chunkQueue.length > 0) {
+      const fn = chunkQueue.shift();
+      fn();
+      if (chunkQueue.length === 0) {
+        inChunk = false;
+        chunkTimer = CHUNK_PAUSE;
+      } else {
+        inChunk = true;
+        chunkTimer = CHUNK_GAP;
+      }
+    }
+  }
+}
+
+// ══════════════════════════════════════════════════════════ (wave system replaced by chunks above)
+
+function makeBreakMesh(bw, bh, bd, colorDef) {
+  const cd = colorDef || BLOCK_COLORS[1];
+  const mat = new THREE.MeshStandardMaterial({
+    color: cd.col, emissive: cd.emit,
+    emissiveIntensity: 0.55, roughness: 0.3, metalness: 0.0,
+  });
+  const mesh = new THREE.Mesh(new THREE.BoxGeometry(bw, bh, bd), mat);
+  const outlineMat = new THREE.MeshBasicMaterial({ color: 0x000000, side: THREE.BackSide });
+  mesh.add(new THREE.Mesh(new THREE.BoxGeometry(bw*1.08, bh*1.08, bd*1.08), outlineMat));
+
+  // Трещины — белые линии X-образно на передней и задней грани
+  const eps = 0.01; // чуть выше поверхности
+  const hw = bw/2, hh = bh/2, hd = bd/2;
+  const crackVerts = [
+    // Передняя грань (z = +hd) — X трещина
+    -hw*0.7,  hh*0.7, hd+eps,   hw*0.7, -hh*0.7, hd+eps,
+     hw*0.7,  hh*0.7, hd+eps,  -hw*0.7, -hh*0.7, hd+eps,
+    // Задняя грань (z = -hd)
+    -hw*0.7,  hh*0.7, -hd-eps,   hw*0.7, -hh*0.7, -hd-eps,
+     hw*0.7,  hh*0.7, -hd-eps,  -hw*0.7, -hh*0.7, -hd-eps,
+    // Левая грань (x = -hw)
+    -hw-eps,  hh*0.7, -hd*0.6,  -hw-eps, -hh*0.7,  hd*0.6,
+    -hw-eps,  hh*0.7,  hd*0.6,  -hw-eps, -hh*0.7, -hd*0.6,
+    // Правая грань (x = +hw)
+     hw+eps,  hh*0.7, -hd*0.6,   hw+eps, -hh*0.7,  hd*0.6,
+     hw+eps,  hh*0.7,  hd*0.6,   hw+eps, -hh*0.7, -hd*0.6,
+  ];
+  const crackGeo = new THREE.BufferGeometry();
+  crackGeo.setAttribute('position', new THREE.Float32BufferAttribute(crackVerts, 3));
+  const crackMat = new THREE.LineBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.7 });
+  mesh.add(new THREE.LineSegments(crackGeo, crackMat));
+
+  return mesh;
+}
+
+function pushBreakBlock(mesh, xPos, bh, startZ, dirZ, speed, bw, bd) {
+  mesh.position.set(xPos, bh/2, startZ);
+  scene.add(mesh);
+  breakBlocks.push({ mesh, dirZ, speed,
+    halfW: bw/2, halfH: bh/2, halfD: bd/2,
+    prevZ: startZ, prevX: xPos, hp: 1 });
+}
+
+// Спавн одиночного break-блока (старый — теперь не вызывается из animate)
+function spawnBreakBlock() {
+  const bw=1.0, bh=1.2, bd=1.0;
+  const mesh = makeBreakMesh(bw, bh, bd);
+  const xPos = (Math.random()-0.5)*(A_WID-bw-0.4);
+  pushBreakBlock(mesh, xPos, bh, -A_LEN/2-2, 1, blockSpeed*(0.8+Math.random()*0.3), bw, bd);
+}
+
+// Живые осколки — обновляются в игровом цикле
+let activeShards = [];
+
+// Осколки при разбивании
+function shatterBlock(b) {
+  scene.remove(b.mesh);
+  const pos = b.mesh.position.clone();
+  const shards = 10;
+  for (let i = 0; i < shards; i++) {
+    const sw = 0.08 + Math.random()*0.18;
+    const sh = 0.08 + Math.random()*0.18;
+    const sd = 0.08 + Math.random()*0.18;
+    const sg = new THREE.BoxGeometry(sw, sh, sd);
+    const sm = new THREE.MeshStandardMaterial({
+      color: 0xff3300, roughness:0.8, emissive:0xff1100, emissiveIntensity:0.5
+    });
+    const shard = new THREE.Mesh(sg, sm);
+    shard.position.set(
+      pos.x + (Math.random()-0.5)*0.6,
+      pos.y + Math.random()*0.4,
+      pos.z + (Math.random()-0.5)*0.6
+    );
+    shard.rotation.set(Math.random()*Math.PI, Math.random()*Math.PI, Math.random()*Math.PI);
+    scene.add(shard);
+    activeShards.push({
+      mesh: shard,
+      vx: (Math.random()-0.5)*5,
+      vy: 2 + Math.random()*4,
+      vz: (Math.random()-0.5)*5,
+      life: 0,
+      maxLife: 0.7 + Math.random()*0.4
+    });
+  }
+  playSound(220, 0.2, 'sawtooth');
+  playSound(110, 0.15, 'square');
+}
+
+function updateShards(delta) {
+  for (let i = activeShards.length - 1; i >= 0; i--) {
+    const s = activeShards[i];
+    s.life += delta;
+    s.vy += GRAVITY * delta;
+    s.mesh.position.x += s.vx * delta;
+    s.mesh.position.z += s.vz * delta;
+
+    // Останавливаем на полу
+    if (s.mesh.position.y + s.vy * delta <= FLOOR_Y) {
+      s.mesh.position.y = FLOOR_Y;
+      s.vy = 0;
+      s.vx *= 0.5;
+      s.vz *= 0.5;
+    } else {
+      s.mesh.position.y += s.vy * delta;
+    }
+
+    s.mesh.rotation.x += 3.0 * delta;
+    s.mesh.rotation.y += 2.5 * delta;
+
+    // Fade out в последние 0.25 секунды
+    const fadeStart = s.maxLife - 0.25;
+    if (s.life >= fadeStart) {
+      const t = 1 - (s.life - fadeStart) / 0.25;
+      s.mesh.material.transparent = true;
+      s.mesh.material.opacity = Math.max(0, t);
+    }
+
+    if (s.life >= s.maxLife) {
+      scene.remove(s.mesh);
+      activeShards.splice(i, 1);
+    }
+  }
+}
+
+// Проверка удара рукой по breakable блокам
+function checkPunchHits() {
+  // VR — удар кулаком
+  if (isVR) {
+    for (let hi = 0; hi < 2; hi++) {
+      const hd = vrHands[hi];
+      if (!hd) continue;
+      const ctrl = controllers[hi];
+      if (!ctrl) continue;
+      const worldPos = new THREE.Vector3();
+      ctrl.getWorldPosition(worldPos);
+
+      for (let bi = breakBlocks.length - 1; bi >= 0; bi--) {
+        const b = breakBlocks[bi];
+        const bx = b.mesh.position.x, by = b.mesh.position.y, bz = b.mesh.position.z;
+        const inX = Math.abs(worldPos.x - bx) < b.halfW + 0.15;
+        const inY = Math.abs(worldPos.y - by) < b.halfH + 0.15;
+        const inZ = Math.abs(worldPos.z - bz) < b.halfD + 0.15;
+        const isFist = hd.curl > 0.45;
+        if (inX && inY && inZ && (isFist || isDashing)) {
+          shatterBlock(b);
+          breakBlocks.splice(bi, 1);
+        }
+      }
+    }
+  }
+  // Desktop + Mobile — дэш ломает break-блоки при касании
+  if ((isDesktop || isMobile) && isDashing) {
+    for (let bi = breakBlocks.length - 1; bi >= 0; bi--) {
+      const b = breakBlocks[bi];
+      const bx = b.mesh.position.x, by = b.mesh.position.y, bz = b.mesh.position.z;
+      const inX = Math.abs(pPos.x - bx) < b.halfW + PLAYER_R + 0.3;
+      const inY = Math.abs((pPos.y + PLAYER_H/2) - by) < b.halfH + 0.5;
+      const inZ = Math.abs(pPos.z - bz) < b.halfD + PLAYER_R + 0.3;
+      if (inX && inY && inZ) {
+        shatterBlock(b);
+        breakBlocks.splice(bi, 1);
+      }
+    }
+  }
+}
+
+// ═══════════════════════════════════════════════════════════
+//  ФИЗИКА И КОЛЛИЗИИ
+//
+//  pPos = позиция НОГ игрока (нижняя точка)
+//  Игрок занимает [pPos.x ± PLAYER_R, pPos.y .. pPos.y+PLAYER_H, pPos.z ± PLAYER_R]
+// ═══════════════════════════════════════════════════════════
+function updatePhysics(delta) {
+  // ── Если стоим на блоке — тащим игрока вместе с ним
+  if (pPlatformBlock && pOnGround) {
+    const dz = pPlatformBlock.mesh.position.z - pPlatformBlock.prevZ;
+    const dx = pPlatformBlock.mesh.position.x - pPlatformBlock.prevX;
+    pPos.z += dz;
+    pPos.x += dx;
+    // Гасим собственную скорость по Z чтобы не соскальзывал
+    pVel.z = pPlatformBlock.dirZ * pPlatformBlock.speed * 0.98;
+  }
+
+  // Дэш таймер
+  if (dashTimer > 0) { dashTimer -= delta; if (dashTimer <= 0) isDashing = false; }
+  if (dashCD    > 0) dashCD    -= delta;
+  if (jumpCD    > 0) jumpCD    -= delta;
+
+  // Гравитация
+  if (!pOnGround) {
+    pVel.y += GRAVITY * delta;
+  }
+
+  // Горизонтальное движение (desktop + mobile joystick)
+  if ((isDesktop || isMobile) && !isDashing) {
+    const mv = new THREE.Vector3();
+    if (keys['KeyW'] || keys['ArrowUp'])    mv.z -= 1;
+    if (keys['KeyS'] || keys['ArrowDown'])  mv.z += 1;
+    if (keys['KeyA'] || keys['ArrowLeft'])  mv.x -= 1;
+    if (keys['KeyD'] || keys['ArrowRight']) mv.x += 1;
+    // Mobile joystick
+    mv.x += mobileJoy.x;
+    mv.z += mobileJoy.y;
+    if (mv.lengthSq() > 0) {
+      mv.normalize().applyAxisAngle(new THREE.Vector3(0,1,0), yaw);
+      pVel.x = mv.x * WALK_SPD;
+      pVel.z = mv.z * WALK_SPD;
+    } else {
+      const fric = pOnGround ? 0.65 : 0.93;
+      pVel.x *= fric;
+      pVel.z *= fric;
+    }
+  } else if (!isDashing) {
+    const fric = pOnGround ? 0.65 : 0.93;
+    pVel.x *= fric;
+    pVel.z *= fric;
+  }
+
+  // Ограничение горизонтальной скорости
+  const hs = Math.sqrt(pVel.x**2 + pVel.z**2);
+  const maxH = isDashing ? 22 : WALK_SPD * 1.15;
+  if (hs > maxH) { const sc = maxH/hs; pVel.x *= sc; pVel.z *= sc; }
+
+  // Интеграция позиции (ноги)
+  pPos.x += pVel.x * delta;
+  pPos.y += pVel.y * delta;
+  pPos.z += pVel.z * delta;
+
+  // ── Коллизия с полом
+  pOnGround = false;
+  if (pPos.y <= FLOOR_Y) {
+    pPos.y = FLOOR_Y;
+    pVel.y = 0;
+    pOnGround = true;
+    pPlatformBlock = null;
+  }
+
+  // ── AABB коллизии с блоками
+  // Игрок: X ∈ [px-PR, px+PR],  Y ∈ [py, py+PH],  Z ∈ [pz-PR, pz+PR]
+  const PR = PLAYER_R;
+  const PH = PLAYER_H;
+
+  let newPlatform = null;
+
+  for (const b of dashBlocks) {
+    const bx = b.mesh.position.x;
+    const by = b.mesh.position.y; // центр блока Y
+    const bz = b.mesh.position.z;
+
+    // AABB блока: X ∈ [bx-hw, bx+hw],  Y ∈ [by-hh, by+hh],  Z ∈ [bz-hd, bz+hd]
+    const bLeft  = bx - b.halfW;
+    const bRight = bx + b.halfW;
+    const bBot   = by - b.halfH;
+    const bTop   = by + b.halfH;
+    const bFront = bz - b.halfD;
+    const bBack  = bz + b.halfD;
+
+    // AABB игрока
+    const pLeft  = pPos.x - PR;
+    const pRight = pPos.x + PR;
+    const pBot   = pPos.y;
+    const pTop   = pPos.y + PH;
+    const pFront = pPos.z - PR;
+    const pBack  = pPos.z + PR;
+
+    // Пересечение по всем трём осям?
+    const overX = pRight > bLeft  && pLeft  < bRight;
+    const overY = pTop   > bBot   && pBot   < bTop;
+    const overZ = pBack  > bFront && pFront < bBack;
+
+    if (!overX || !overY || !overZ) continue; // нет коллизии
+
+    // Глубины проникновения по каждой оси
+    const dxL = bRight - pLeft;   // overlap если игрок справа от левого края блока
+    const dxR = pRight - bLeft;   // overlap если игрок слева от правого края блока
+    const dyT = bTop   - pBot;    // overlap снизу (ноги игрока выше дна блока)
+    const dyB = pTop   - bBot;    // overlap сверху (голова игрока ниже верха блока)
+    const dzF = bBack  - pFront;
+    const dzB = pBack  - bFront;
+
+    const minDX = Math.min(dxL, dxR);
+    const minDY = Math.min(dyT, dyB);
+    const minDZ = Math.min(dzF, dzB);
+
+    // Разрешаем по оси с минимальным проникновением
+    if (minDY < minDX && minDY < minDZ) {
+      // Вертикальная коллизия
+      if (dyT < dyB) {
+        // Игрок приземляется СВЕРХУ на блок
+        pPos.y = bTop;
+        if (pVel.y < 0) pVel.y = 0;
+        pOnGround = true;
+        newPlatform = b;
+      } else {
+        // Блок давит сверху на игрока — прижимаем к полу (редко)
+        pPos.y = bBot - PH;
+        if (pVel.y > 0) pVel.y = 0;
+      }
+    } else if (minDX < minDZ) {
+      // Коллизия по X — просто вытесняем позицию, скорость не трогаем
+      if (dxL < dxR) {
+        pPos.x = bRight + PR;
+      } else {
+        pPos.x = bLeft - PR;
+      }
+      pVel.x = 0;
+      playHit();
+    } else {
+      // Коллизия по Z (блок летит по Z) — вытесняем позицию вперёд блока
+      // Блок летит в сторону dirZ, значит толкаем игрока туда же — он едет вместе
+      // но без передачи скорости, только корректируем позицию каждый кадр
+      if (b.dirZ > 0) {
+        // блок летит +Z, передняя грань bBack, толкаем игрока вперёд
+        pPos.z = bBack + PR;
+      } else {
+        // блок летит -Z, передняя грань bFront, толкаем игрока назад
+        pPos.z = bFront - PR;
+      }
+      pVel.z = 0;
+      playHit();
+    }
+  }
+
+  pPlatformBlock = newPlatform;
+
+  // ── AABB коллизии с красными (breakable) блоками
+  for (const b of breakBlocks) {
+    const bx = b.mesh.position.x;
+    const by = b.mesh.position.y;
+    const bz = b.mesh.position.z;
+
+    const bLeft  = bx - b.halfW;
+    const bRight = bx + b.halfW;
+    const bBot   = by - b.halfH;
+    const bTop   = by + b.halfH;
+    const bFront = bz - b.halfD;
+    const bBack  = bz + b.halfD;
+
+    const pLeft  = pPos.x - PR;
+    const pRight = pPos.x + PR;
+    const pBot   = pPos.y;
+    const pTop   = pPos.y + PH;
+    const pFront = pPos.z - PR;
+    const pBack  = pPos.z + PR;
+
+    const overX = pRight > bLeft  && pLeft  < bRight;
+    const overY = pTop   > bBot   && pBot   < bTop;
+    const overZ = pBack  > bFront && pFront < bBack;
+
+    if (!overX || !overY || !overZ) continue;
+
+    const dxL = bRight - pLeft;
+    const dxR = pRight - bLeft;
+    const dyT = bTop   - pBot;
+    const dyB = pTop   - bBot;
+    const dzF = bBack  - pFront;
+    const dzB = pBack  - bFront;
+
+    const minDX = Math.min(dxL, dxR);
+    const minDY = Math.min(dyT, dyB);
+    const minDZ = Math.min(dzF, dzB);
+
+    if (minDY < minDX && minDY < minDZ) {
+      if (dyT < dyB) {
+        pPos.y = bTop;
+        if (pVel.y < 0) pVel.y = 0;
+        pOnGround = true;
+      } else {
+        pPos.y = bBot - PH;
+        if (pVel.y > 0) pVel.y = 0;
+      }
+    } else if (minDX < minDZ) {
+      if (dxL < dxR) { pPos.x = bRight + PR; } else { pPos.x = bLeft - PR; }
+      pVel.x = 0;
+      playHit();
+    } else {
+      if (b.dirZ > 0) { pPos.z = bBack + PR; } else { pPos.z = bFront - PR; }
+      pVel.z = 0;
+      playHit();
+    }
+  }
+
+  // ── AABB коллизии со стенами с дырками
+  for (const b of wallObstacles) {
+    const bx = b.mesh.position.x;
+    const by = b.mesh.position.y;
+    const bz = b.mesh.position.z;
+
+    const bLeft  = bx - b.halfW;
+    const bRight = bx + b.halfW;
+    const bBot   = by - b.halfH;
+    const bTop   = by + b.halfH;
+    const bFront = bz - b.halfD;
+    const bBack  = bz + b.halfD;
+
+    const pLeft  = pPos.x - PR;
+    const pRight = pPos.x + PR;
+    const pBot   = pPos.y;
+    const pTop   = pPos.y + PH;
+    const pFront = pPos.z - PR;
+    const pBack  = pPos.z + PR;
+
+    const overX = pRight > bLeft  && pLeft  < bRight;
+    const overY = pTop   > bBot   && pBot   < bTop;
+    const overZ = pBack  > bFront && pFront < bBack;
+
+    if (!overX || !overY || !overZ) continue;
+
+    const dxL = bRight - pLeft;
+    const dxR = pRight - bLeft;
+    const dyT = bTop   - pBot;
+    const dyB = pTop   - bBot;
+    const dzF = bBack  - pFront;
+    const dzB = pBack  - bFront;
+
+    const minDX = Math.min(dxL, dxR);
+    const minDY = Math.min(dyT, dyB);
+    const minDZ = Math.min(dzF, dzB);
+
+    if (minDY < minDX && minDY < minDZ) {
+      if (dyT < dyB) { pPos.y = bTop; if (pVel.y < 0) pVel.y = 0; pOnGround = true; }
+      else { pPos.y = bBot - PH; if (pVel.y > 0) pVel.y = 0; }
+    } else if (minDX < minDZ) {
+      if (dxL < dxR) { pPos.x = bRight + PR; } else { pPos.x = bLeft - PR; }
+      pVel.x = 0; playHit();
+    } else {
+      if (b.dirZ > 0) { pPos.z = bBack + PR; } else { pPos.z = bFront - PR; }
+      pVel.z = 0; playHit();
+    }
+  }
+
+  // ── Граница: лазерные стены X
+  if (pPos.x - PR <= -A_WID/2 + 0.05 || pPos.x + PR >= A_WID/2 - 0.05) {
+    playerDead('laser');
+    return;
+  }
+  // ── Граница: торцы Z (бездна)
+  if (Math.abs(pPos.z) >= A_LEN/2 + 0.5) {
+    startFall();
+    return;
+  }
+  // ── Падение в бездну снизу
+  if (pPos.y < -4 && !isFalling) {
+    startFall();
+    return;
+  }
+
+  // Применяем к группе
+  pGroup.position.set(pPos.x, pPos.y, pPos.z);
+  pGroup.rotation.y = yaw;
+  if (!isVR) camera.rotation.x = pitch;
+}
+
+let _hitCooldown = 0;
+function playHit() {
+  if (_hitCooldown > 0) return;
+  _hitCooldown = 0.12;
+  playSound(140, 0.12, 'sawtooth');
+}
+
+// ═══════════════════════════════════════════════════════════
+//  VR INPUT
+// ═══════════════════════════════════════════════════════════
+function processVRInput() {
+  if (!isVR) return;
+  const session = renderer.xr.getSession();
+  if (!session) return;
+
+  for (const src of session.inputSources) {
+    if (!src.gamepad) continue;
+    const gp = src.gamepad;
+
+    // ─── КУЛАК: триггер (buttons[0]) + grip (buttons[1])
+    const triggerVal = gp.buttons[0]?.value ?? (gp.buttons[0]?.pressed ? 1 : 0);
+    const gripVal    = gp.buttons[1]?.value ?? (gp.buttons[1]?.pressed ? 1 : 0);
+    const curlVal    = Math.max(triggerVal, gripVal);
+
+    // Обновляем позу руки плавно
+    const _handIdx = src.handedness === 'left' ? 0 : 1;
+    if (vrHands[_handIdx]) {
+      vrHands[_handIdx].curl += (curlVal - vrHands[_handIdx].curl) * 0.22;
+      setHandPose(vrHands[_handIdx].group, vrHands[_handIdx].curl);
+    }
+
+    if (src.handedness === 'left') {
+      const ax = gp.axes[2] || 0;
+      const ay = gp.axes[3] || 0;
+      if (Math.abs(ax) > 0.15 || Math.abs(ay) > 0.15) {
+        // В VR берём направление из реального поворота камеры (голова гарнитуры)
+        // camera.matrixWorld содержит реальную ориентацию в мировых координатах
+        const camFwd = new THREE.Vector3();
+        const camRgt = new THREE.Vector3();
+        if (isVR) {
+          // Из матрицы камеры вытаскиваем вперёд и вправо (без Y-компоненты)
+          camera.getWorldDirection(camFwd);
+          camFwd.y = 0;
+          camFwd.normalize();
+          camRgt.crossVectors(camFwd, new THREE.Vector3(0, 1, 0)).normalize();
+        } else {
+          camFwd.set(-Math.sin(yaw), 0, -Math.cos(yaw));
+          camRgt.set( Math.cos(yaw), 0, -Math.sin(yaw));
+        }
+        pVel.x = (camFwd.x * (-ay) + camRgt.x * ax) * WALK_SPD;
+        pVel.z = (camFwd.z * (-ay) + camRgt.z * ax) * WALK_SPD;
+      }
+      // Кнопка X — дэш, кнопка Y — прыжок
+      const xBtn = gp.buttons[4]?.pressed || false;
+      const yBtn = gp.buttons[5]?.pressed || false;
+      if (xBtn && !gpPrev.a) doDash();
+      if (yBtn && !gpPrev.b) doJump();
+      gpPrev.a = xBtn;
+      gpPrev.b = yBtn;
+    }
+
+    if (src.handedness === 'right') {
+      // Кнопка A (buttons[4]) — прыжок, кнопка B (buttons[5]) — дэш
+      const aBtn = gp.buttons[4]?.pressed || false;
+      const bBtn = gp.buttons[5]?.pressed || false;
+      if (aBtn && !gpPrev.jumpHeld) { doJump(); gpPrev.jumpHeld = true; }
+      if (!aBtn) gpPrev.jumpHeld = false;
+      if (bBtn && !gpPrev.dashHeld) { doDash(); gpPrev.dashHeld = true; }
+      if (!bBtn) gpPrev.dashHeld = false;
+
+      // Правый стик вверх — тоже прыжок (запасной вариант)
+      const ry = gp.axes[3] || 0;
+      if (ry < -0.75 && !gpPrev.jumpHeld) { doJump(); gpPrev.jumpHeld = true; }
+      if (ry >= -0.3 && !aBtn) gpPrev.jumpHeld = false;
+
+      // Правый стик — быстрый плавный поворот без ограничений
+      const rx = gp.axes[2] || 0;
+      if (Math.abs(rx) > 0.08) {
+        yaw -= rx * Math.abs(rx) * 5.5 * 0.016;
+      }
+    }
+  }
+}
+
+// ═══════════════════════════════════════════════════════════
+//  ОБНОВЛЕНИЕ БЛОКОВ
+// ═══════════════════════════════════════════════════════════
+function updateBlocks(delta) {
+  for (let i = dashBlocks.length - 1; i >= 0; i--) {
+    const b = dashBlocks[i];
+    // Сохраняем позицию до движения
+    b.prevZ = b.mesh.position.z;
+    b.prevX = b.mesh.position.x;
+    // Движение по Z
+    b.mesh.position.z += b.dirZ * b.speed * delta;
+
+    // Удаляем когда улетели за торец
+    if (Math.abs(b.mesh.position.z) > A_LEN/2 + 4) {
+      if (pPlatformBlock === b) pPlatformBlock = null;
+      scene.remove(b.mesh);
+      dashBlocks.splice(i, 1);
+    }
+  }
+}
+
+function updateBreakBlocks(delta) {
+  for (let i = breakBlocks.length - 1; i >= 0; i--) {
+    const b = breakBlocks[i];
+    b.prevZ = b.mesh.position.z;
+    b.prevX = b.mesh.position.x;
+    b.mesh.position.z += b.dirZ * b.speed * delta;
+    if (Math.abs(b.mesh.position.z) > A_LEN/2 + 4) {
+      scene.remove(b.mesh);
+      breakBlocks.splice(i, 1);
+    }
+  }
+}
+
+function updateWallObstacles(delta) {
+  for (let i = wallObstacles.length - 1; i >= 0; i--) {
+    const b = wallObstacles[i];
+    b.prevZ = b.mesh.position.z;
+    b.prevX = b.mesh.position.x;
+    b.mesh.position.z += b.dirZ * b.speed * delta;
+    if (Math.abs(b.mesh.position.z) > A_LEN/2 + 5) {
+      scene.remove(b.mesh);
+      wallObstacles.splice(i, 1);
+    }
+  }
+}
+
+// ═══════════════════════════════════════════════════════════
+//  ЛАЗЕРЫ — пульсация
+// ═══════════════════════════════════════════════════════════
+function updateLasers(t) {
+  laserMeshes.forEach((lm, idx) => {
+    // Быстрая пульсация с разными фазами для двух стен
+    const phase = idx * Math.PI;
+    const pulse = Math.sin(t * 8 + phase);
+    const pulse2 = Math.sin(t * 13.7 + phase * 1.3);
+
+    // Анимация решётки лучей
+    if (lm.beams) {
+      lm.beams.forEach((b, bi) => {
+        const bpulse  = Math.sin(t * 5  + bi * 0.7 + phase);
+        const bpulse2 = Math.sin(t * 11 + bi * 1.3 + phase);
+        if (b.type === 'H' || b.type === 'V') {
+          if (b.glowMat) b.glowMat.opacity = 0.07 + 0.10 * Math.abs(bpulse);
+          if (b.midMat)  b.midMat.opacity  = 0.35 + 0.25 * Math.abs(bpulse);
+          if (b.coreMat) b.coreMat.opacity  = 0.75 + 0.25 * Math.abs(bpulse2);
+        } else if (b.type === 'NODE') {
+          if (b.coreMat) b.coreMat.opacity = 0.6 + 0.4 * Math.abs(bpulse2);
+        } else if (b.type === 'FLOOR') {
+          if (b.glowMat) b.glowMat.opacity = 0.3 + 0.3 * Math.abs(pulse);
+        }
+      });
+    }
+
+    // Точечные источники — независимое мигание
+    if (lm.lights) {
+      lm.lights.forEach((pl, li) => {
+        const lwave = Math.sin(t * 7 + li * 1.5 + phase);
+        pl.intensity = 2.5 + 2.5 * Math.abs(lwave);
+      });
+    }
+  });
+}
+
+// ═══════════════════════════════════════════════════════════
+//  HUD
+// ═══════════════════════════════════════════════════════════
+function updateHUD() {
+  document.getElementById('timer-val').textContent = surviveTime.toFixed(1) + 's';
+  const pct = Math.max(0, 1 - dashCD / DASH_CD);
+  const bar = document.getElementById('dash-bar');
+  bar.style.width = (pct * 100) + '%';
+  if (pct >= 1) {
+    bar.style.background = 'linear-gradient(90deg,#00ffcc,#00ff88)';
+    bar.style.boxShadow = '0 0 8px #00ffcc';
+  } else {
+    bar.style.background = 'linear-gradient(90deg,#7700ff,#cc44ff,#00ffcc)';
+    bar.style.boxShadow = 'none';
+  }
+}
+
+// ═══════════════════════════════════════════════════════════
+//  АУДИО
+// ═══════════════════════════════════════════════════════════
+function initAudio() {
+  if (audioCtx) return;
+  try { audioCtx = new (window.AudioContext || window.webkitAudioContext)(); } catch(e) {}
+}
+function playSound(freq, vol, type) {
+  if (!audioCtx) return;
+  try {
+    const o = audioCtx.createOscillator();
+    const g = audioCtx.createGain();
+    o.connect(g); g.connect(audioCtx.destination);
+    o.type = type || 'sine';
+    o.frequency.value = freq;
+    g.gain.setValueAtTime(vol, audioCtx.currentTime);
+    g.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + 0.3);
+    o.start(); o.stop(audioCtx.currentTime + 0.3);
+  } catch(e) {}
+}
+
+// ═══════════════════════════════════════════════════════════
+//  ГЛАВНЫЙ ЦИКЛ
+// ═══════════════════════════════════════════════════════════
+function animate() {
+  const delta = Math.min(clock.getDelta(), 0.05);
+  const t = clock.elapsedTime;
+
+  if (_hitCooldown > 0) _hitCooldown -= delta;
+
+  if (gameState === 'playing') {
+    surviveTime += delta;
+    processVRInput();
+    updatePhysics(delta);
+    updateBlocks(delta);
+    updateBreakBlocks(delta);
+    updateWallObstacles(delta);
+    updateShards(delta);
+    checkPunchHits();
+    updateLasers(t);
+    updateStars(t);
+    updateHUD();
+    updateFall(delta);
+
+    // Чанковая система спавна
+    if (!isFalling) tickChunkSystem(delta);
+    // Прогрессия сложности (медленно)
+    blockSpeed = Math.min(blockSpeed * (1 + delta * 0.008), 11);
+  }
+
+  // Обновляем шейдеры кожи (лёгкое пульсирование SSS от освещения)
+  // uTime не используется в шейдере пока, но оставляем для расширения
+
+  renderer.render(scene, camera);
+}
+
+// ═══════════════════════════════════════════════════════════
+//  СТАРТ
+// ═══════════════════════════════════════════════════════════
+document.addEventListener('click',      initAudio, { once:true });
+document.addEventListener('touchstart', initAudio, { once:true });
+init();
+</script>
+</body>
+</html>
